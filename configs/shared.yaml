@@ -1,0 +1,67 @@
+# Settings shared by both PointMass and FluidFrame experiments (main.tex App. A).
+
+data_collection:
+  num_episodes: 500
+  val_frac: 0.1
+  test_frac: 0.1
+  policy: deterministic_mean_action  # data.collect default
+  checkpoint_file: best.pt
+
+supervised_predictor:
+  model: MLPDynamics
+  hidden_dim: 256
+  num_hidden_layers: 2
+  activation: silu
+  predict_delta: true
+  frame_stack: 1
+  action_conditioning: true
+  normalize_obs: false
+  batch_size: 256
+  num_epochs: 50
+  lr: 3.0e-4
+  weight_decay: 0.0
+  horizon: 200          # AR curve + wandb panels
+  ar_every: 5
+  wandb_project: stable-ar-rollouts-prediction
+
+prediction_mdp:  # StatePrediction-v0 / rl_train wrapper
+  delta_action: true
+  action_conditioning: true
+  clip_actions: true
+  normalize_obs: false
+  frame_stack: 1
+  episode_length: 1000  # training-episode cap
+  horizon: 200            # eval AR curve + qual panels
+  split: train
+  reward: negative_mse
+
+rl_predictor:
+  algo: td3
+  total_timesteps: 1_000_000
+  seed: 1
+  # CleanRL TD3 defaults (rl/td3.py); paper cites "default hyperparameters"
+  learning_rate: 3.0e-4
+  buffer_size: 1_000_000
+  gamma: 0.99
+  tau: 0.005
+  batch_size: 256
+  policy_noise: 0.2
+  exploration_noise: 0.1
+  learning_starts: 25_000
+  policy_frequency: 2
+  noise_clip: 0.5
+  # rl_train.py aligns TD3 actor with supervised MLPDynamics
+  actor_hidden_dim: 256
+  actor_num_hidden_layers: 2
+  actor_activation: silu
+  actor_squash: false
+  wandb_project: stable-ar-rollouts-prediction
+
+figures:
+  crossover:
+    band: lines       # faint per-trajectory + bold mean (plot_crossover_qual_figure)
+    eval_split: test
+    n_rollouts: 0     # 0 = every trajectory in split once (ar_spread default)
+  qualitative:
+    episode: 0
+    series_labels: [Teacher Forcing, RL]

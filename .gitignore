@@ -1,0 +1,32 @@
+# uv / python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.python-version
+.env
+
+# external repos cloned by scripts/install_fluidframe.sh
+external/
+
+# experiment outputs
+runs/
+videos/
+checkpoints/
+wandb/
+*.wandb
+
+# experiment figure outputs
+figures/
+ckpts/
+qual_compare*.npz
+ar_spread*.npz
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+# exported github issue PDFs (private content)
+issue_pdfs/
+# local issue notes / scratch
+issues/

@@ -1,0 +1,131 @@
+# FluidFrame Taylor-Green swimmer paper pipeline.
+# Fill in run_name / checkpoint paths after training, or run stages in order.
+
+task: fluidframe
+env_id: FluidFrameTaylorGreenContinuous-v0
+obs_dim: 5
+
+control_policy:
+  algo: sac
+  seed: 2
+  total_timesteps: 1_000_000
+  learning_starts: 5000
+  max_episode_steps: 50
+  run_name: fluidframe_control
+  checkpoint: runs/fluidframe_control/best.pt
+
+data_collection:
+  dataset_name: fluidframe_control
+  dataset_dir: data/datasets/fluidframe_control
+
+supervised_predictor:
+  run_name: fluidframe_supervised
+  checkpoint: runs/fluidframe_supervised/predictor.pt
+  start_cutoff: 200
+
+rl_predictor:
+  run_name: fluidframe_rl_predictor
+  checkpoint: runs/fluidframe_rl_predictor/agent.pt
+  start_cutoff: 200
+  learning_starts: 25000
+
+commands:
+  control:
+    module: envs
+    args:
+      - sac
+      - --env-id
+      - FluidFrameTaylorGreenContinuous-v0
+      - --seed
+      - "2"
+      - --learning-starts
+      - "5000"
+      - --total-timesteps
+      - "1000000"
+
+  collect:
+    module: data.collect
+    args:
+      - --checkpoint
+      - runs/fluidframe_control/best.pt
+      - --output-dir
+      - data/datasets/fluidframe_control
+      - --num-episodes
+      - "500"
+      - --max-episode-steps
+      - "50"
+
+  supervised:
+    module: state_prediction.train
+    args:
+      - --dataset-dir
+      - data/datasets/fluidframe_control
+      - --run-name
+      - fluidframe_supervised
+      - --action-conditioning
+      - --horizon
+      - "200"
+
+  rl_predictor:
+    module: state_prediction.rl_train
+    args:
+      - td3
+      - --dataset-dir
+      - data/datasets/fluidframe_control
+      - --action-conditioning
+      - --delta-action
+      - --episode-length
+      - "1000"
+      - --horizon
+      - "200"
+      - --start-cutoff
+      - "200"
+      - --total-timesteps
+      - "1000000"
+      - --learning-starts
+      - "25000"
+
+  ar_spread:
+    module: state_prediction.ar_spread
+    args:
+      - --supervised-ckpt
+      - runs/fluidframe_supervised/predictor.pt
+      - --rl-ckpt
+      - runs/fluidframe_rl_predictor/agent.pt
+      - --dataset-dir
+      - data/datasets/fluidframe_control
+      - --split
+      - test
+      - --horizon
+      - "200"
+      - --band
+      - lines
+      - --logy
+      - --out
+      - figures/ar_spread_fluidframe
+
+  qualitative:
+    module: state_prediction.plot_supervised_vs_rl
+    args:
+      - --dataset-dir
+      - data/datasets/fluidframe_control
+      - --supervised-ckpt
+      - runs/fluidframe_supervised/predictor.pt
+      - --rl-ckpt
+      - runs/fluidframe_rl_predictor/agent.pt
+      - --frame-stack
+      - "1"
+      - --action-conditioning
+      - "1"
+      - --delta-action
+      - "1"
+      - --normalize-obs
+      - "0"
+      - --episode
+      - "0"
+      - --horizon
+      - "1000"
+      - --start-cutoff
+      - "200"
+      - --out
+      - figures/qual_compare_fluidframe.pdf

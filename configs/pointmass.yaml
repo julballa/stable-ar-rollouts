@@ -1,0 +1,116 @@
+# PointMass (dm_control point_mass-easy) paper pipeline.
+# Fill in run_name / checkpoint paths after training, or run stages in order
+# (control → collect → supervised → rl_predictor) to create them automatically.
+
+task: pointmass
+env_id: dm_control/point_mass-easy-v0
+obs_dim: 4
+
+control_policy:
+  algo: td3
+  seed: 1
+  total_timesteps: 1_000_000
+  run_name: pointmass_control
+  checkpoint: runs/pointmass_control/best.pt
+
+data_collection:
+  dataset_name: pointmass_control
+  dataset_dir: data/datasets/pointmass_control
+
+supervised_predictor:
+  run_name: pointmass_supervised
+  checkpoint: runs/pointmass_supervised/predictor.pt
+  start_cutoff: 0
+
+rl_predictor:
+  run_name: pointmass_rl_predictor
+  checkpoint: runs/pointmass_rl_predictor/agent.pt
+  start_cutoff: 0
+
+commands:
+  control:
+    module: envs
+    args:
+      - td3
+      - --env-id
+      - dm_control/point_mass-easy-v0
+      - --seed
+      - "1"
+      - --total-timesteps
+      - "1000000"
+
+  collect:
+    module: data.collect
+    args:
+      - --checkpoint
+      - runs/pointmass_control/best.pt
+      - --output-dir
+      - data/datasets/pointmass_control
+      - --num-episodes
+      - "500"
+
+  supervised:
+    module: state_prediction.train
+    args:
+      - --dataset-dir
+      - data/datasets/pointmass_control
+      - --run-name
+      - pointmass_supervised
+      - --action-conditioning
+      - --horizon
+      - "200"
+
+  rl_predictor:
+    module: state_prediction.rl_train
+    args:
+      - td3
+      - --dataset-dir
+      - data/datasets/pointmass_control
+      - --action-conditioning
+      - --delta-action
+      - --episode-length
+      - "1000"
+      - --horizon
+      - "200"
+      - --total-timesteps
+      - "1000000"
+
+  ar_spread:
+    module: state_prediction.ar_spread
+    args:
+      - --supervised-ckpt
+      - runs/pointmass_supervised/predictor.pt
+      - --rl-ckpt
+      - runs/pointmass_rl_predictor/agent.pt
+      - --dataset-dir
+      - data/datasets/pointmass_control
+      - --split
+      - test
+      - --band
+      - lines
+      - --out
+      - figures/ar_spread_pointmass
+
+  qualitative:
+    module: state_prediction.plot_supervised_vs_rl
+    args:
+      - --dataset-dir
+      - data/datasets/pointmass_control
+      - --supervised-ckpt
+      - runs/pointmass_supervised/predictor.pt
+      - --rl-ckpt
+      - runs/pointmass_rl_predictor/agent.pt
+      - --frame-stack
+      - "1"
+      - --action-conditioning
+      - "1"
+      - --delta-action
+      - "1"
+      - --normalize-obs
+      - "0"
+      - --episode
+      - "0"
+      - --horizon
+      - "700"
+      - --out
+      - figures/qual_compare_pointmass.pdf
